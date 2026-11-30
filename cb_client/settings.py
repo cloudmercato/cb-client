@@ -20,6 +20,9 @@ DEFAULT_CONFIG_FILES = (
 DEFAULT_CONFIG = {
     'master_url': '',
     'token': '',
+    # Optional DRF token (staff service account) unlocking the maxxbench
+    # read/upsert side (env CB_CLIENT_READ_TOKEN).
+    'read_token': '',
 
     'flavor_id': '',
     'image_id': '',
@@ -36,9 +39,11 @@ DEFAULT_CONFIG = {
 def get_config(config_file=None):
     config = DEFAULT_CONFIG.copy()
     if config_file is None:
-        for config_file in DEFAULT_CONFIG_FILES:
-            if os.path.exists(config_file):
+        for candidate in DEFAULT_CONFIG_FILES:
+            if os.path.exists(candidate):
+                config_file = candidate
                 break
+    if config_file and os.path.exists(config_file):
         config.update(json.load(open(config_file)))
     config.update(ENV_VARS)
     return config

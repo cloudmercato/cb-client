@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 import sys
+import json
 import argparse
 from cb_client import wringers
 from cb_client import runners
@@ -446,6 +447,38 @@ HammerdbParser = subparser.add_parser('hammerdb', help='')
 HammerdbParser.add_argument('-D', '--datastore-type', required=True)
 HammerdbParser.add_argument('--count_ware', required=True)
 
+# MaxxBench (jobs/ tree ingestion; natural-key upserts)
+MaxxBenchParser = subparser.add_parser('maxxbench', help='maxxbench help')
+MaxxBenchParser.add_argument('--jobs-dir', required=True,
+                             help='Pier jobs/ tree or a single job directory')
+MaxxBenchParser.add_argument('--tasks-dir', required=False,
+                             help='bench checkout tasks/ directory (cover '
+                                  'the task catalog rows as well)')
+MaxxBenchParser.add_argument('--read-token', required=False,
+                             help='DRF token of a staff service account, '
+                                  'for the GET+PATCH part of the upsert '
+                                  '(default: CB_CLIENT_READ_TOKEN env var)')
+
+# MaxxBench read (query the four collections back)
+MaxxBenchReadParser = subparser.add_parser(
+    'maxxbench_read', help='maxxbench read help')
+MaxxBenchReadParser.add_argument('--collection', required=True,
+                                 choices=('run', 'trial', 'test', 'task'))
+MaxxBenchReadParser.add_argument('--run-uuid', required=False)
+MaxxBenchReadParser.add_argument('--run', type=int, required=False)
+MaxxBenchReadParser.add_argument('--trial', type=int, required=False)
+MaxxBenchReadParser.add_argument('--trial-uuid', required=False)
+MaxxBenchReadParser.add_argument('--trial-name', required=False)
+MaxxBenchReadParser.add_argument('--task-id', required=False)
+MaxxBenchReadParser.add_argument('--name', required=False)
+MaxxBenchReadParser.add_argument('--kind', required=False,
+                                 choices=('f2p', 'p2p'))
+MaxxBenchReadParser.add_argument('--verdict', required=False,
+                                 choices=('passed', 'failed'))
+MaxxBenchReadParser.add_argument('--read-token', required=False,
+                                 help='DRF token of a staff service account '
+                                      '(default: CB_CLIENT_READ_TOKEN)')
+
 
 def main():
     parsed_args = parser.parse_known_args()[0]
@@ -453,6 +486,19 @@ def main():
         del sys.argv[:2]
         runner = runners.RUNNERS[parsed_args.test]()
         runner.run()
+    elif parsed_args.bench_name == 'maxxbench_read':
+        from cb_client import maxxbench as _maxxbench
+        rows = _maxxbench.read_collection(
+            collection=parsed_args.collection,
+            run=parsed_args.run, trial=parsed_args.trial,
+            trial_uuid=parsed_args.trial_uuid,
+            run_uuid=parsed_args.run_uuid, task_id=parsed_args.task_id,
+            name=parsed_args.name, kind=parsed_args.kind,
+            verdict=parsed_args.verdict,
+            trial_name=parsed_args.trial_name,
+            master_url=parsed_args.master_url,
+            read_token=parsed_args.read_token)
+        print(json.dumps(rows, indent=2, sort_keys=True))
     else:
         Wringer = wringers.WRINGERS.get(parsed_args.bench_name)
         wringer = Wringer(**vars(parsed_args))

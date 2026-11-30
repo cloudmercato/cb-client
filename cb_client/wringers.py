@@ -22,6 +22,9 @@ from . import exceptions
 from . import client
 from . import utils
 from .settings import get_config
+# MaxxBench ingestion hooks live in their own module (jobs/ tree walker,
+# idempotent upserts, reader); the CLI only needs the wringer class.
+from .maxxbench import MaxxBenchWringer
 
 try:
     import behave
@@ -4155,6 +4158,7 @@ WRINGERS = {
     'pyperformance': PyPerformanceWringer,
     'swingbench': SwingBenchWringer,
     'hammerdb': HammerdbWringer,
+    'maxxbench': MaxxBenchWringer,
 }
 
 
