@@ -455,9 +455,12 @@ MaxxBenchParser.add_argument('--tasks-dir', required=False,
                              help='bench checkout tasks/ directory (cover '
                                   'the task catalog rows as well)')
 MaxxBenchParser.add_argument('--read-token', required=False,
-                             help='DRF token of a staff service account, '
-                                  'for the GET+PATCH part of the upsert '
-                                  '(default: CB_CLIENT_READ_TOKEN env var)')
+                             help='DRF token of a staff account, for the '
+                                  'GET-lookup+PATCH upsert (a '
+                                  'display_maxxbench token only covers the '
+                                  'GET lookups; PATCH stays a staff call on '
+                                  'the server. Default: CB_CLIENT_READ_TOKEN '
+                                  'env var)')
 
 # MaxxBench read (query the four collections back)
 MaxxBenchReadParser = subparser.add_parser(
@@ -476,8 +479,10 @@ MaxxBenchReadParser.add_argument('--kind', required=False,
 MaxxBenchReadParser.add_argument('--verdict', required=False,
                                  choices=('passed', 'failed'))
 MaxxBenchReadParser.add_argument('--read-token', required=False,
-                                 help='DRF token of a staff service account '
-                                      '(default: CB_CLIENT_READ_TOKEN)')
+                                 help='DRF token of a staff account or of '
+                                      'the display_maxxbench read service '
+                                      'account (default: '
+                                      'CB_CLIENT_READ_TOKEN)')
 
 
 def main():

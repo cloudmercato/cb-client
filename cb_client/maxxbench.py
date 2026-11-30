@@ -37,9 +37,12 @@ Authentication, following the result-family contract server-side:
   is create-or-skip — the server refuses a duplicated natural key, the
   re-push then duplicates nothing;
 * an optional **DRF token** (``CB_CLIENT_READ_TOKEN`` env var or the
-  ``--read-token`` flag: a staff or ``display_maxxbench`` service
-  account) unlocks the read side: GET lookup then PATCH, i.e. a true
-  upsert.
+  ``--read-token`` flag) unlocks the read side: GET lookups, i.e. a true
+  upsert when the token is a *staff* one (GET lookup then PATCH). A
+  ``display_maxxbench`` service-account token acts read-only: its GETs
+  reach the server's exempted collections and PATCH calls still answer
+  at the server's staff gate — use it to look up and to query, not to
+  drive the PATCH upsert.
 
 Tokens come from the environment/config only (never hard-coded, never
 logged); collections and status codes are what the module logs.
@@ -650,8 +653,9 @@ class MaxxBenchWringer(object):
     Unlike the other benches, this suite has no single stdin document:
     the CLI takes ``--jobs-dir`` (a jobs root or one job directory) plus
     the optional ``--tasks-dir`` of the bench checkout.  The optional
-    ``--read-token`` (DRF token of a staff/service account) switches the
-    upsert from create-or-skip to a true GET+PATCH upsert.
+    ``--read-token`` (a staff DRF token; a ``display_maxxbench`` token
+    only covers its GET lookups) switches the upsert from
+    create-or-skip to a true GET+PATCH upsert.
     """
 
     def __init__(self, input_=None, master_url=None, token=None,

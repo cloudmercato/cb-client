@@ -42,10 +42,18 @@ Notes:
 - **Auth split.** The Manager token (`-t` / `CB_CLIENT_TOKEN`) is the
   ingestion route (POST); an optional read token
   (`--read-token` / `CB_CLIENT_READ_TOKEN`, a staff or
-  `display_maxxbench` account) unlocks the GET-lookup + PATCH upsert and
-  the read side. Without it the upsert degrades to create-or-skip: the
-  server refuses a duplicated natural key, nothing is duplicated, and the
-  parent-row detail is left as-is.
+  `display_maxxbench` account) unlocks the GET-lookup and the read
+  side. The `display_maxxbench` service account is the read-only
+  persona: once the server exemption is live (cloudbeast master, 2026-11-30),
+  its token GETs the four `maxxbench*` collections instead of a 404 —
+  GET-lookup during upsert and every dashboard query work with it. The
+  PATCH half of the upsert is not exempted on the server and stays a
+  staff-call write: hand the ingester a *staff* read token when you want
+  re-pushes to update rows in place, or ingest without `--read-token`
+  (create-or-skip) and let the `display_maxxbench` token be your reader.
+  Without any read token the upsert degrades to create-or-skip: the
+  server refuses a duplicated natural key, nothing is duplicated, and
+  the parent-row detail is left as-is.
 - **Verdict source.** The per-test verdict rows are parsed from the trial
   verifier `ctrf.json` (names carry the `[f2p] ` / `[p2p] ` cohort markers),
   enriched with the per-cohort reports when present.
