@@ -3020,15 +3020,20 @@ class BwMemWringer(BaseWringer):
     def run(self):
         results = []
         for result in self.input_.readlines():
-            size, lat = result.strip().split()
-            data = {
-                'size': int(float(size)),
-                'latency': float(lat),
+            data = self._parse_line(result)
+            if data is None:
+                # Well-formed lines (size, lat) are the only ones worth a
+                # row: banners, WARNING/usage text and arm64 extras are
+                # documented by the note and never crash the play.
+                if result.strip():
+                    print("bw_mem: cannot parse %r" % result.strip())
+                continue
+            data.update({
                 'parallelism': self.parallelism,
                 'warmup': self.warmup,
                 'repetitions': self.repetitions,
                 'operation': self.operation,
-            }
+            })
             try:
                 response = self.client.post_result(
                     bench_name=self.bench_name,
@@ -3039,6 +3044,57 @@ class BwMemWringer(BaseWringer):
                     error = exceptions.ServerError(response.content + str(data))
             except KeyboardInterrupt:
                 raise SystemExit(1)
+
+    @staticmethod
+    def _number(token):
+        """Return the token as a float, or None when it is not a plain number.
+
+        Non-finite values (inf/nan) are rejected: they are never a real
+        bw_mem measurement and int(float(...)) would raise on them.
+        """
+        if not isinstance(token, str):
+            return None
+        try:
+            value = float(token)
+        except ValueError:
+            return None
+        if value != value or value in (float('inf'), -float('inf')):
+            return None
+        return value
+
+    def _parse_line(self, line):
+        """Parse one bw_mem output line into a row dict, or return None.
+
+        x86_64 lmbench writes two tokens per line (size in MB, bandwidth in
+        MB/s) — captured exactly as the wringer always did. arm64 builds may
+        carry the same pair behind a bench label (`bw_mem_fwr 1351.00
+        1743.38`) or trailing extras (verbose/stdout pollution, e.g. a
+        `time_per_iter_stddev=` column) — those are tolerated: the first
+        numeric pair wins and the extras are silently dropped. Anything
+        else (banners, WARNING/usage text, empty lines) yields None: the
+        caller keeps the play alive instead of crashing the whole task.
+        """
+        tokens = line.strip().split()
+        if len(tokens) < 2:
+            return None
+        size = self._number(tokens[0])
+        lat = self._number(tokens[1])
+        if size is not None and lat is not None:
+            return {
+                'size': int(size),
+                'latency': lat,
+            }
+        # Label-first variant: `bw_mem_fwr 1351.00 1743.38 ...`
+        label = tokens[0]
+        if any(c.isalpha() for c in label):
+            size = self._number(tokens[1])
+            lat = self._number(tokens[2]) if len(tokens) > 2 else None
+            if size is not None and lat is not None:
+                return {
+                    'size': int(size),
+                    'latency': lat,
+                }
+        return None
 
 
 class SudokuMlBenchWringer(BaseWringer):
