@@ -2984,27 +2984,89 @@ class LatOpsWringer(BaseWringer):
 
     def run(self):
         for result in self.input_.readlines():
-            dtype, operation, latency, _ = result.strip().split()
-            operation = operation[:-1]
-            result = {
-                'dtype': dtype,
+            data = self._parse_line(result)
+            if data is None:
+                # Well-formed rows (`<dtype> <label>: <x.xx> nanoseconds`)
+                # are the only ones worth a row: banners, WARNING/usage
+                # text and arm64 extras are documented by the note and
+                # never crash the play.
+                if result.strip():
+                    print("lat_ops: cannot parse %r" % result.strip())
+                continue
+            data.update({
                 'warmup': self.warmup,
                 'repetitions': self.repetitions,
                 'parallelism': self.parallelism,
-                'operation': operation,
-                'latency': latency,
-            }
+            })
 
             try:
                 response = self.client.post_result(
                     bench_name=self.bench_name,
-                    data=result,
+                    data=data,
                     metadata=self._get_metadata()
                 )
                 if response.status_code >= 300:
-                    error = exceptions.ServerError(response.content + str(result))
+                    error = exceptions.ServerError(response.content + str(data))
             except KeyboardInterrupt:
                 raise SystemExit(1)
+
+    @staticmethod
+    def _number(token):
+        """Return the token as a float, or None when it is not a plain number.
+
+        Non-finite values (inf/nan) are rejected: they are never a real
+        lat_ops measurement and float() alone would accept them.  The row
+        keeps the raw token string: latency posted as a string is what the
+        strict parser always sent.
+        """
+        if not isinstance(token, str):
+            return None
+        try:
+            value = float(token)
+        except ValueError:
+            return None
+        if value != value or value in (float('inf'), -float('inf')):
+            return None
+        return value
+
+    def _parse_line(self, line):
+        """Parse one lat_ops output line into a row dict, or return None.
+
+        x86_64 lmbench writes one 4-token row per measured operation
+        (`<dtype> <label>: <latency> nanoseconds` — e.g. ``integer bit: 0.14
+        nanoseconds``) — captured exactly as the wringer always did. arm64
+        builds may carry the same triple behind a prefix token or with
+        trailing extras (the merged ``>> file 2>&1`` capture of run 800 /
+        taskresults 2261466-2261467 is the proven incident class) — those
+        are tolerated: the first ``<label: numeric nanoseconds>`` anchor
+        wins and the extras are silently dropped. Anything else (banners,
+        WARNING/usage text, rusage-style columns, empty lines) yields None:
+        the caller keeps the play alive instead of crashing the whole task.
+        """
+        tokens = line.strip().split()
+        if len(tokens) < 4:
+            return None
+        if len(tokens) == 4:
+            # Historic strict shape: unchanged behaviour, byte for byte.
+            return {
+                'dtype': tokens[0],
+                'operation': tokens[1][:-1],
+                'latency': tokens[2],
+            }
+        # Non-canonical line: anchored on the nano() signature
+        # `... label: <number> nanoseconds ...` (lib_timing.c).  A colon
+        # token not followed by a number+unit (child lines, usage text)
+        # never posts a row.
+        for i in range(1, len(tokens) - 2):
+            if tokens[i].endswith(':') and \
+                    self._number(tokens[i + 1]) is not None and \
+                    tokens[i + 2] == 'nanoseconds':
+                return {
+                    'dtype': tokens[i - 1],
+                    'operation': tokens[i][:-1],
+                    'latency': tokens[i + 1],
+                }
+        return None
 
 
 class BwMemWringer(BaseWringer):
